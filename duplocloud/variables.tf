@@ -21,5 +21,5 @@ variable "vpc_cidr" {
 variable "tenant_name" {
   description = "Name of the Duplo tenant"
   type        = string
-  default     = "darren"
+  default     = "sales"
 }

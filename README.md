@@ -106,7 +106,7 @@ These are the specific AWS services that our infrastructure projects create and 
 **IAM Roles and Policies**
 - **EKS Cluster Service Role**: Allows EKS to manage resources on your behalf
 - **EKS Node Group Role**: Allows worker nodes to join cluster and pull images
-- **In eks-terraform project**: Automatically created by the terraform-aws-modules/eks module
+- **In enative-aws-terraform project**: Automatically created by the terraform-aws-modules/eks module
 - **In DuploCloud project**: Automatically created by the tenant creation resource
 - **Permissions**: Minimal required permissions following least privilege principle
 
@@ -174,28 +174,29 @@ Before implementing either approach:
 
 #### 1. AWS Account Setup
 - AWS account with appropriate permissions
-- AWS CLI installed and configured
+- AWS CLI installed and configured (https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 - AWS credentials configured (access key + secret key or SSO)
 
-#### 2. Tools Installation
+#### 2. Tools Installation and Prep, which assumes Homebrew is installed on Mac
 ```bash
 # Install Terraform (macOS)
-brew install terraform
-
-# Install AWS CLI (macOS)
-brew install awscli
+brew install terraform or https://developer.hashicorp.com/terraform/install
 
 # Install kubectl (macOS)
-brew install kubectl
+brew install kubectl or https://kubernetes.io/docs/tasks/tools/
 
 # Verify installations
 terraform --version
 aws --version
 kubectl version --client
+
+# Download this code
+git clone https://github.com/dspaxton/homework
+cd homework
 ```
 
 
-### EKS Terraform Implementation
+### EKS Native AWS Terraform Implementation
 
 #### What Gets Created
 - **VPC**: Isolated network with public/private subnets across 3 AZs
@@ -206,13 +207,12 @@ kubectl version --client
 
 #### Directory Structure
 ```
-eks-terraform/
+native-aws-terraform/
 ├── main.tf           # Core infrastructure (VPC, EKS, nodes)
 ├── variables.tf      # Configurable parameters  
 ├── outputs.tf        # Values returned after deployment
 ├── k8s.tf           # Kubernetes workload definitions
 ├── terraform.tf     # Provider version requirements
-├── userdata.sh      # Script run on worker nodes at startup
 └── eks-userdata.tpl # Template for worker node configuration
 ```
 
@@ -228,8 +228,14 @@ eks-terraform/
 
 #### Deployment Steps
 
+1. **Download this repository**:
+   Change to the native AWS terraform directory
+   ```bash
+   cd native-aws-terraform
+   ```
 
-1. **Authenticate to AWS**:
+
+2. **Authenticate to AWS**:
 
    Configure your AWS credentials (we're presuming you have these already or can get them)
    ```bash
@@ -237,37 +243,33 @@ eks-terraform/
    # Enter your AWS Access Key ID, Secret Access Key, region, and output format
    ```
 
-2. **Navigate and initialize**:
+3. **Navigate and initialize**:
    ```bash
-   cd eks-terraform
+   cd native-aws-terraform
    terraform init
    ```
 
-3. **Adjust Variables**
+4. **Adjust Variables**
    Modify `variables.tf` to suit your needs (e.g., region, cluster name, node sizes).
 
-   Alternatively, you can override variables at runtime:
-   ```bash
-   terraform apply -var="region=us-west-2" -var="cluster_name=my-cluster"
-   ```
-   
 
-4. **Review plan**:
+
+5. **Review plan**:
    ```bash
-   terraform plan
+   terraform plan # This will output what resources will be created during the apply phase.
    ```
 
-5. **Deploy**:
+6. **Deploy**:
    ```bash
-   terraform apply
+   terraform apply # Type yes when prompted to confirm or run with -auto-approve
    ```
 
-6. **Configure kubectl**:
+7. **Configure kubectl**:
    ```bash
    aws eks update-kubeconfig --region us-east-1 --name $(terraform output -raw cluster_name)
    ```
 
-7. **Verify**:
+8. **Verify**:
    ```bash
    kubectl get nodes
    kubectl get pods -n web-app
@@ -276,7 +278,11 @@ eks-terraform/
 
    You should be able to open the web address provided by the services lookup and get a response from the containers. 
 
-
+9. **Cleanup**
+   ```bash
+   # Always clean up when finished
+   terraform destroy # Type yes when prompted to confirm or run with -auto-approve
+   ```
 
 ### DuploCloud Implementation
 
@@ -300,9 +306,14 @@ duplocloud/
 | `region` | AWS region | `us-east-1` |
 | `infrastructure_name` | Infrastructure name | `nonprod` |
 | `vpc_cidr` | VPC network range | `10.0.0.0/16` |
-| `tenant_name` | Tenant name | `darren` |
+| `tenant_name` | Tenant name | `sales` |
 
 #### Deployment Steps
+1. **Change to the DuploCloud directory holding the templates**
+   ```bash
+   cd ../duplocloud #If still in the native-aws-terraform directory
+   ```
+
 1. **Set credentials. Obtain the token by logging into the web portal and going to your profile**:
    ```bash
    export DUPLO_HOST="https://your-account.duplocloud.net"
@@ -312,20 +323,24 @@ duplocloud/
 2. **Adjust Variables**
    Modify `variables.tf` to suit your needs (e.g., region, infrastructure_name, tenant).
 
-   Alternatively, you can override variables at runtime:
-   ```bash
-   terraform apply -var="region=us-west-2" -var="tenant_name=marketing"
+
 
 3. **Deploy**:
    ```bash
    cd duplocloud
    terraform init
-   terraform apply
+   terraform plan #  This will output what resources will be created during the apply phase.
+   terraform apply # Type yes when prompted to confirm or run with -auto-approve
    ```
 4. **Verification**
 
 Log back into DuploCloud and navigate to the Kubernetes->Services section of your tenant and you should see your service listed, click on the service name, then on the right hand side of the page, you will see a DNS name that you can open in a browser and get a response from the containers. 
 
+5. **Cleanup**
+   ```bash
+   # Always clean up when finished
+   terraform destroy # Type yes when prompted to confirm or run with -auto-approve
+   ```
 
 ## Troubleshooting
 
@@ -349,7 +364,7 @@ terraform apply
 terraform state list
 ```
 
-### Kubernetes Access when using eks-terraform
+### Kubernetes Access when using native-aws-terraform
 ```bash
 # Update kubeconfig after deployment
 aws eks update-kubeconfig --region <region> --name <cluster-name>
